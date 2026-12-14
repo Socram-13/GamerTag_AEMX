@@ -14436,8 +14436,19 @@ window.makeVexora = function () {
   var wk = 0, ph = 0, blinkT = 2, blinkV = 1, faceDrawn = '', pose = POSES.caminar, curH = [0.3, 0.3, 0.3, 0.3, 0.2];
   function applyHand(h, c) { var i, sd = h.sd; for (i = 0; i < 4; i++) { h.fing[i][0].rotation.z = -sd * c[i] * 1.05; h.fing[i][1].rotation.z = -sd * c[i] * 1.25; } h.th.rotation.x = -0.5; h.th.rotation.z = -sd * c[4] * 1.1; }
   V.tablet.visible = false;
-  V.step = function (dt, moving, t) {
+  var SIT = { spine: [-6, 0, 0], head: [14, 0, 0], shL: [-44, 0, 20], elL: [-72, 0, -16], shR: [-44, 0, -20], elR: [-72, 0, 16], hpL: [-88, 4, 0], knL: [0, 0, 130], anL: [106, -59, 82], hpR: [-88, -4, 0], knR: [0, 0, -130], anR: [106, 59, -82] }, sk = 0, _a = new THREE.Vector3(), _b = new THREE.Vector3(), _q = new THREE.Quaternion(), _e = new THREE.Quaternion(), _eu = new THREE.Euler();
+  function holdTab() {
+    V.root.updateMatrixWorld(true);
+    V.hands.L.pw.localToWorld(_a.set(0, -0.09, 0)); V.hands.R.pw.localToWorld(_b.set(0, -0.09, 0));
+    var d = _a.distanceTo(_b); V.tablet.position.copy(_a).add(_b).multiplyScalar(0.5);
+    V.J.spine.getWorldQuaternion(_q); _e.setFromEuler(_eu.set(0.95, 0, 0)); V.tablet.quaternion.copy(_q).multiply(_e);
+    V.tablet.scale.x = Math.max(0.7, Math.min(1.3, (d + 0.04) / 0.62));
+    /* el tablet cuelga de root: pasar de mundo a local */
+    V.root.worldToLocal(V.tablet.position); V.root.getWorldQuaternion(_q); V.tablet.quaternion.premultiply(_q.invert());
+  }
+  V.step = function (dt, moving, t, sit) {
     var k = 1 - Math.exp(-dt * 5), o = {}, o2 = {}, n, i, hold = 0;
+    sk += ((sit ? 1 : 0) - sk) * (1 - Math.exp(-dt * 3)); if (sit) moving = false;
     wk += ((moving ? 1 : 0) - wk) * k; if (wk > 0.01) ph += dt * wk;
     JN.forEach(function (nm) { o[nm] = [0, 0, 0]; });
     for (n in IDLE) o[n] = IDLE[n].map(function (v) { return v * D; });
@@ -14445,10 +14456,13 @@ window.makeVexora = function () {
     POSES.caminar.anim(o2, ph);
     for (n in o) for (i = 0; i < 3; i++) o[n][i] = o[n][i] * (1 - wk) + o2[n][i] * wk;
     o.dy = (o2.dy || 0) * wk; o.dx = (o2.dx || 0) * wk;
+    if (sk > 0.002) for (n in SIT) for (i = 0; i < 3; i++) o[n][i] = o[n][i] * (1 - sk) + SIT[n][i] * D * sk;
     o.spine[0] += Math.sin(t * 1.6) * 0.012; o.head[0] += Math.sin(t * 1.6 + 1) * 0.015; o.pony[2] += Math.sin(t * 1.9) * 0.06; o.pony[0] += Math.sin(t * 1.3) * 0.04;
     for (n = 0; n < JN.length; n++) V.J[JN[n]].rotation.set(o[JN[n]][0], o[JN[n]][1], o[JN[n]][2]);
-    V.J.hips.position.y = 2.04 + Math.sin(t * 1.6) * 0.008 + (o.dy || 0); V.J.hips.position.x = o.dx || 0;
-    applyHand(V.hands.L, curH); applyHand(V.hands.R, curH);
+    V.J.hips.position.y = 2.04 * (1 - sk) + 0.22 * sk + Math.sin(t * 1.6) * 0.008 + (o.dy || 0) * (1 - sk); V.J.hips.position.x = o.dx || 0;
+    var ch = [0, 1, 2, 3, 4].map(function (q) { return curH[q] * (1 - sk) + (q < 4 ? 0.7 : 0.4) * sk; });
+    applyHand(V.hands.L, ch); applyHand(V.hands.R, ch);
+    V.tablet.visible = sk > 0.6; if (V.tablet.visible) holdTab();
     blinkT -= dt; if (blinkT < 0) { blinkT = 2.5 + Math.random() * 2.5; blinkV = 0; }
     if (blinkV < 1) blinkV = Math.min(1, blinkV + dt * 9);
     var bl = Math.abs(blinkV - 0.5) * 2 * 0.9 + 0.1; if (blinkV >= 1) bl = 1;
@@ -14461,7 +14475,7 @@ window.makeVexora = function () {
   /* ===== VEXORA: NPC que patrulla frente a UVXpress (modelo procedural makeVexora) ===== */
   var VEX = null, VEXS = 0.148; /* 0.88 × alto del robot (0.69) / 4.1 de alto nativo */
   function updateVexora(t, dt) {
-    var d, i, pb = null, v, dx, dz, dd, want, mv = false, cd;
+    var d, i, pb = null, v, dx, dz, dd, want, mv = false, cd, sitting = false;
     if (!VEX) {
       if (!window.__vexT0) window.__vexT0 = t;
       if (t - window.__vexT0 < 2) return;
@@ -14471,14 +14485,23 @@ window.makeVexora = function () {
       var pts = [[-4.5, 5.5], [4.5, 5.5], [5, 8.5], [0, 9.5], [-5, 8.5]], wps = [];
       pts.forEach(function (p) { var w = pb.localToWorld(new THREE.Vector3(p[0], 0, p[1])); if (botFree(w.x, w.z)) wps.push({ x: w.x, z: w.z }); });
       if (wps.length < 2) { updateVexora = function () { }; return; }
+      var sw = pb.localToWorld(new THREE.Vector3(0, 0, 0)), sitp = null;
+      [[-2.5, 10.5], [2.5, 10.5], [0, 11.5], [-6, 10], [6, 10]].forEach(function (p) { if (sitp) return; var w = pb.localToWorld(new THREE.Vector3(p[0], 0, p[1])); if (botFree(w.x, w.z) && botFree(w.x + 0.4, w.z) && botFree(w.x - 0.4, w.z) && botFree(w.x, w.z + 0.4) && botFree(w.x, w.z - 0.4)) sitp = { x: w.x, z: w.z, cx: sw.x, cz: sw.z }; });
       v = makeVexora(); v.root.traverse(function (o) { o.raycast = function () { }; });
-      VEX = { g: new THREE.Group(), v: v, wps: wps, i: 0, x: wps[0].x, z: wps[0].z, y: 0, yaw: 0, wait: 3, ty: 0 };
+      VEX = { g: new THREE.Group(), v: v, wps: wps, i: 0, x: wps[0].x, z: wps[0].z, y: 0, yaw: 0, wait: 3, ty: 0, sit: sitp, mode: 'patrol', st: 0 };
       VEX.g.add(v.root); VEX.g.scale.setScalar(VEXS); scene.add(VEX.g); VEX.y = botGround(VEX.x, VEX.z);
     }
     cd = Math.hypot(camera.position.x - VEX.x, camera.position.z - VEX.z);
     if (cd > 90) { VEX.g.visible = false; return; }
     VEX.g.visible = true;
-    if (VEX.wait > 0) { VEX.wait -= dt; if (VEX.wait <= 0) VEX.i = (VEX.i + 1) % VEX.wps.length; }
+    if (VEX.mode === 'sitting') { VEX.st -= dt; sitting = true; if (VEX.st <= 0) { VEX.mode = 'rise'; VEX.st = 1.6; } }
+    else if (VEX.mode === 'rise') { VEX.st -= dt; if (VEX.st <= 0) { VEX.mode = 'patrol'; VEX.wait = 1; } }
+    else if (VEX.mode === 'tosit') {
+      dx = VEX.sit.x - VEX.x; dz = VEX.sit.z - VEX.z; dd = Math.hypot(dx, dz);
+      if (dd < 0.12) { VEX.mode = 'sitting'; VEX.st = 12 + Math.random() * 10; VEX.ty = Math.atan2(VEX.sit.cx - VEX.x, VEX.sit.cz - VEX.z); }
+      else { var sq = Math.min(dd, 0.3 * dt), qx = VEX.x + dx / dd * sq, qz = VEX.z + dz / dd * sq; if (botFree(qx, qz)) { VEX.x = qx; VEX.z = qz; mv = true; VEX.ty = Math.atan2(dx, dz); } else VEX.mode = 'patrol'; }
+    }
+    else if (VEX.wait > 0) { VEX.wait -= dt; if (VEX.wait <= 0) { VEX.i = (VEX.i + 1) % VEX.wps.length; if (VEX.sit && Math.random() < 0.4) VEX.mode = 'tosit'; } }
     else {
       want = VEX.wps[VEX.i]; dx = want.x - VEX.x; dz = want.z - VEX.z; dd = Math.hypot(dx, dz);
       if (dd < 0.15) VEX.wait = 3 + Math.random() * 4;
@@ -14490,7 +14513,7 @@ window.makeVexora = function () {
     var da = VEX.ty - VEX.yaw; da = Math.atan2(Math.sin(da), Math.cos(da)); VEX.yaw += da * Math.min(1, dt * 4);
     VEX.y += (botGround(VEX.x, VEX.z) - VEX.y) * Math.min(1, dt * 10);
     VEX.g.position.set(VEX.x, VEX.y, VEX.z); VEX.g.rotation.y = VEX.yaw;
-    VEX.v.step(dt, mv, t);
+    VEX.v.step(dt, mv, t, sitting);
   }
 
   function updateAura(t, dt) {
