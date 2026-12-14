@@ -14294,10 +14294,10 @@ window.makeVexora = function () {
       var g = new THREE.SphereGeometry(1, 56, 40), pos = g.attributes.position, uv = g.attributes.uv, k;
       for (k = 0; k < pos.count; k++) { if (pos.getZ(k) > 0.02) uv.setXY(k, (pos.getX(k) + 1) / 2, (pos.getY(k) + 1) / 2); else uv.setXY(k, 0.01, 0.5); }
       var pm = new THREE.MeshPhongMaterial({ map: tx, shininess: 110, specular: 0x777777 });
-      mesh(g, pm, hips, 0, -0.02, 0, 0.46, 0.27, 0.31);
+      mesh(g, pm, hips, 0, -0.02, 0, 0.54, 0.27, 0.31);
     })();
     mesh(SPH, M.white, hips, 0, 0.07, -0.2, 0.3, 0.12, 0.12);
-    for (i = -1; i <= 1; i += 2) mesh(SPH, M.black, hips, i * 0.17, -0.02, -0.15, 0.17, 0.21, 0.15);
+    for (i = -1; i <= 1; i += 2) mesh(SPH, M.black, hips, i * 0.2, -0.02, -0.15, 0.19, 0.21, 0.15);
     var spine = joint('spine', hips, 0, 0.14, 0);
     mesh(cylG(0.17, 0.2, 0.5), M.black, spine, 0, 0.24, 0);
     mesh(SPH, M.black, spine, 0, 0.36, 0, 0.3, 0.22, 0.24);
@@ -14381,7 +14381,7 @@ window.makeVexora = function () {
     /* piernas */
     for (s = -1; s <= 1; s += 2) {
       var P = s > 0 ? 'L' : 'R';
-      var hp = joint('hp' + P, hips, s * 0.22, -0.05, 0); hp.rotation.order = 'YXZ';
+      var hp = joint('hp' + P, hips, s * 0.29, -0.05, 0); hp.rotation.order = 'YXZ';
       mesh(SPH, M.black, hp, 0, 0, 0, 0.17);
       mesh(latheG([[0.01, 0.02], [0.2, -0.02], [0.23, -0.2], [0.2, -0.5], [0.15, -0.8], [0.125, -0.95]]), M.white, hp, 0, 0, 0);
       mesh(latheG([[0.01, 0.035], [0.206, -0.012], [0.238, -0.2], [0.232, -0.28], [0.01, -0.28]]), M.black, hp, 0, 0, 0);
@@ -14424,7 +14424,7 @@ window.makeVexora = function () {
     ['L', 'R'].forEach(function (S, i) {
       var p = ph + i * Math.PI, sn = Math.sin(p), c = Math.cos(p), sd = S === 'L' ? 1 : -1, la = -0.33 * sn, sg = 0.42 * Math.max(0, c) + 0.06 * Math.max(0, -c);
       o['hp' + S][0] = la; o['kn' + S][0] = sg; o['an' + S][0] = -(la + sg) * 0.5 + sg * 0.3 + 0.3 * Math.max(0, sn);
-      o['hp' + S][2] = sd * (-0.06 - 0.05 * Math.max(0, c)); o['hp' + S][1] = sd * 0.05 * c; o['an' + S][2] = -o['hp' + S][2] * 0.9;
+      o['hp' + S][2] = sd * (-0.035 - 0.03 * Math.max(0, c)); o['hp' + S][1] = sd * 0.05 * c; o['an' + S][2] = -o['hp' + S][2] * 0.9;
       o['sh' + S][0] = 0.3 * sn; o['sh' + S][2] = sd * (0.14 + 0.03 * Math.max(0, -c)); o['el' + S][0] = -(0.32 + 0.2 * Math.max(0, -sn));
       o['wr' + S][2] = sd * -0.08 * sn;
     });
