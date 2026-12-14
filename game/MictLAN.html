@@ -9452,6 +9452,7 @@ function buildBaseAEMX(){
     var h = Math.max(0, terrainH(x, z)), i, j, d, c, dx, dz;
     if (COZ_BP && COZ_BP.on(x, z)) return COZ_BP.hAt((x - COZ_BP.g0.x) * COZ_BP.fx + (z - COZ_BP.g0.z) * COZ_BP.fz);
     if (cozInIsl(x, z)) h = Math.max(h, 0.07);   /* el suelo continuo de Cozumel está ~5-7 cm sobre el terreno base */
+    var h0 = h; /* terreno liso: los pies se apoyan sobre el pasto (no se hunden) */
     for (i = 0; i < districts.length; i++) {
       d = districts[i];
       if (Math.abs(x - d.cx) > d.r + 12 || Math.abs(z - d.cz) > d.r + 12) continue;
@@ -9463,7 +9464,8 @@ function buildBaseAEMX(){
     }
     if (trailNear(x, z, 1.9) && !rdHigh(x, z)) h = Math.max(h, trailY(x, z)); /* bajo un puente el suelo es el terreno */
     h = Math.max(h, rdSlope(x, z)); /* los taludes de tierra a los lados de la carretera se pisan */
-    var cmL = window.__cem; if (cmL && cmL.ok) h += cmL.lift(x, z, h);
+    var cmL = window.__cem, cmU = 0; if (cmL && cmL.ok) { cmU = cmL.lift(x, z, h); h += cmU; }
+    if (h === h0 && !cmU && h0 > 0.1) h += 0.06;
     return h;
   }
 
